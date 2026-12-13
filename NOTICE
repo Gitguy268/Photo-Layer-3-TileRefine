@@ -1,0 +1,29 @@
+Photo-Layer-3-TileRefine
+Copyright 2026 Lucas Van De Weerd
+
+The refiner, training procedure and new exports are released under Apache-2.0.
+The combined checkpoint extends Lucasgitguy-co/Photo-Layer-2 (Apache-2.0),
+revision 55569ec898ccb76403898e6c65061496d0479c24, runs/modal/model.safetensors.
+All its tensors remain unchanged in the PyTorch checkpoint. MLX changes the
+axis order of convolution kernels and normalization buffers.
+
+The frozen encoder includes patch and position embeddings, class token and
+the first four blocks of DA3 Small by ByteDance's Depth Anything team,
+https://huggingface.co/depth-anything/DA3-SMALL at revision
+e08cab65ca0ec38e7826075418411ab90cab4da3, under Apache-2.0 (see LICENSE).
+Earlier training used Apple stock imagery, COCO and Layars-1 graphics.
+Those original datasets are not included.
+
+base_model.py, model.py and the OpenRaster writer derive from
+https://github.com/Gitguy268/photo-layer-2 and photo-layer-model.
+Their MIT notice is reproduced in LICENSE-MIT. The earlier loader has been
+removed and the exporter now uses source-resolution TileRefine inference.
+photo_runtime.py extends the Apache-2.0 MLX implementation from
+https://huggingface.co/Lucasgitguy-co/Photo-Layer-2-MLX with the new tile
+network, graphic and coarse entry points.
+
+Synthetic example backgrounds use public-domain or CC0 sample data from
+scikit-image 0.25.2. Chelsea is by Stefan van der Walt. The horse silhouette
+used for training and evaluation is by Andreas Preuss (marauder). See
+https://scikit-image.org/docs/0.25.x/api/skimage.data.html for image credits.
+Third-party datasets retain their respective terms.

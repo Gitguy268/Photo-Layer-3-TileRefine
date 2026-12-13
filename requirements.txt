@@ -1,0 +1,7 @@
+torch>=2.6
+Pillow>=11
+numpy>=2.0
+safetensors>=0.5.3
+opencv-python-headless>=4.10
+gguf>=0.17
+mlx>=0.30; sys_platform == "darwin" and platform_machine == "arm64"

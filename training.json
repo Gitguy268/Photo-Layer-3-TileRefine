@@ -1,0 +1,110 @@
+{
+  "device": "mps",
+  "torch": "2.15.0",
+  "base_sha256": "18c2586c1eb3e0b9d840ede3889998634efcfad6b74067d9f2ee0736caaa7c6c",
+  "steps": 1200,
+  "params": 8180334,
+  "batch_size": 2,
+  "trainable": 185317,
+  "history": [
+    {
+      "step": 1,
+      "size": 256,
+      "train": 1.0528161525726318,
+      "validation": 0.9559313754240671,
+      "seconds": 2.7
+    },
+    {
+      "step": 20,
+      "size": 256,
+      "train": 0.5274688601493835,
+      "validation": 0.8374356776475906,
+      "seconds": 5.7
+    },
+    {
+      "step": 100,
+      "size": 256,
+      "train": 0.595571756362915,
+      "validation": 0.7681208811700344,
+      "seconds": 17.5
+    },
+    {
+      "step": 200,
+      "size": 256,
+      "train": 0.4035707116127014,
+      "validation": 0.8017094098031521,
+      "seconds": 32.0
+    },
+    {
+      "step": 300,
+      "size": 256,
+      "train": 0.8338427543640137,
+      "validation": 0.695512555539608,
+      "seconds": 46.4
+    },
+    {
+      "step": 400,
+      "size": 256,
+      "train": 0.5975548028945923,
+      "validation": 0.7666752636432648,
+      "seconds": 61.2
+    },
+    {
+      "step": 500,
+      "size": 256,
+      "train": 0.22384613752365112,
+      "validation": 0.6246070017417272,
+      "seconds": 75.5
+    },
+    {
+      "step": 600,
+      "size": 256,
+      "train": 0.4146633446216583,
+      "validation": 0.7063112457593282,
+      "seconds": 90.0
+    },
+    {
+      "step": 700,
+      "size": 512,
+      "train": 0.5012499690055847,
+      "validation": 0.5782025270164013,
+      "seconds": 114.1
+    },
+    {
+      "step": 800,
+      "size": 512,
+      "train": 0.16474997997283936,
+      "validation": 0.5705307560662428,
+      "seconds": 137.8
+    },
+    {
+      "step": 900,
+      "size": 512,
+      "train": 0.48286616802215576,
+      "validation": 0.5781630439062914,
+      "seconds": 163.4
+    },
+    {
+      "step": 1000,
+      "size": 512,
+      "train": 0.3753795623779297,
+      "validation": 0.576648723334074,
+      "seconds": 188.5
+    },
+    {
+      "step": 1100,
+      "size": 512,
+      "train": 0.12680338323116302,
+      "validation": 0.5497526402274767,
+      "seconds": 212.5
+    },
+    {
+      "step": 1200,
+      "size": 512,
+      "train": 0.2902584671974182,
+      "validation": 0.554210846622785,
+      "seconds": 237.9
+    }
+  ],
+  "selected_step": 1100
+}

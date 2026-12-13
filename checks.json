@@ -1,0 +1,56 @@
+{
+  "parameters": 8180334,
+  "seam_max_error": 1.4901161193847656e-08,
+  "photo": {
+    "model.safetensors": {
+      "alpha_fg_bg_mae": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max_8bit_error": 1
+    },
+    "mlx.safetensors": {
+      "alpha_fg_bg_mae": [
+        4.9711893268522545e-08,
+        1.694495921356065e-07,
+        3.625354949576831e-08
+      ],
+      "max_8bit_error": 1
+    },
+    "tile-refine.gguf": {
+      "alpha_fg_bg_mae": [
+        4.9711893268522545e-08,
+        1.694495921356065e-07,
+        3.625354949576831e-08
+      ],
+      "max_8bit_error": 1
+    }
+  },
+  "graphic": {
+    "model.safetensors": {
+      "alpha_fg_bg_mae": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max_8bit_error": 1
+    },
+    "mlx.safetensors": {
+      "alpha_fg_bg_mae": [
+        7.99140528057185e-12,
+        1.682332051444746e-11,
+        1.401592817501518e-11
+      ],
+      "max_8bit_error": 1
+    },
+    "tile-refine.gguf": {
+      "alpha_fg_bg_mae": [
+        7.99140528057185e-12,
+        1.682332051444746e-11,
+        1.401592817501518e-11
+      ],
+      "max_8bit_error": 1
+    }
+  }
+}

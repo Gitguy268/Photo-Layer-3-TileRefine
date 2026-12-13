@@ -1,0 +1,7 @@
+__pycache__/
+.DS_Store
+*.safetensors
+*.gguf
+textures/
+.ruff_cache/
+.venv/
