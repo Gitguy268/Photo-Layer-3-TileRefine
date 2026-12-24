@@ -1,37 +1,21 @@
-"""One-pass evaluation on held-out textures and the PyMatting lemur."""
+"""One-pass evaluation on held-out photos and drawn scenes.
+
+Score a checkpoint, in parallel shards if you like, then combine the parts:
+  python evaluate.py run model.safetensors data textures part0.json --shard 0/3
+  python evaluate.py merge evaluation.json --set v2=part0.json,part1.json,part2.json
+"""
 
 import argparse
 import json
+import sys
 from collections import defaultdict
 from pathlib import Path
 
 import cv2
 import numpy as np
-import torch
 from PIL import Image
-from safetensors.torch import load_file
 
-from base_model import LayerModel, resize
-from scenes import scene
-from separate import load, separate
-from tiles import guides
-
-
-@torch.no_grad()
-def previous(model, image, size):
-    # Reproduce the original first-pass photo path, including the empty-mask check.
-    scale = size / max(image.size)
-    small = image.resize(tuple(round(d * scale) for d in image.size), Image.Resampling.LANCZOS)
-    x = torch.from_numpy(np.asarray(small, np.float32) / 255).permute(2, 0, 1)[None]
-    logits, _, bg = model(x)
-    a = logits.sigmoid()
-    rgb = np.asarray(image, np.float32) / 255
-    if (a > 0.65).float().mean() < 0.008:
-        return np.zeros(rgb.shape[:2], np.float32), rgb
-    fill = ((bg - x * (1 - a)) / a.clamp_min(0.001)).clamp(0, 1)
-    alpha = resize(a, rgb.shape[:2])[0, 0].numpy()
-    plate = resize(fill, rgb.shape[:2])[0].permute(1, 2, 0).numpy()
-    return np.rint(255 * alpha) / 255, np.rint(255 * (rgb + alpha[..., None] * (plate - rgb))) / 255
+GROUPS = ("strands", "type", "silhouette")
 
 
 def score(a, bg, truth, plate):
@@ -48,58 +32,81 @@ def score(a, bg, truth, plate):
     return result
 
 
-def evaluate(model, v1, folder, count):
-    results = defaultdict(list)
-    for i in range(count + 1):
-        if i == count:
-            image = Image.open(folder / "lemur.png").convert("RGB")
-            truth = np.asarray(Image.open(folder / "lemur_alpha.png"), np.float32) / 255
-            group, plate = "lemur", None
-        else:
-            rgb, truth, plate = scene(folder, 150000 + i, held=True)
-            image = Image.fromarray(np.rint(rgb * 255).astype("uint8"))
-            group = ("strands", "type", "silhouette")[i % 3]
-        rgb = np.asarray(image, np.float32) / 255
-        a, fill = guides(model, rgb, 224)
-        layers = separate(model, image, 1)
-        alpha = (
-            np.asarray(layers[-1].getchannel("A"), np.float32) / 255
-            if len(layers) > 1
-            else np.zeros_like(truth)
-        )
+def cases(data, textures, scenes):
+    for part in ("am2k-held", "humans-held"):
+        for path in sorted((data / part).glob("*.a.png")):
+            yield part, path.name[:-6], path
+    for i in range(scenes):
+        yield GROUPS[i % 3], str(150000 + i), None
+    yield "lemur", "lemur", textures / "lemur_alpha.png"
+
+
+def load_case(group, name, path, textures):
+    from scenes import scene
+
+    if group in GROUPS:
+        rgb, truth, plate = scene(textures, int(name), held=True)
+        return Image.fromarray(np.rint(rgb * 255).astype("uint8")), truth, plate
+    source = textures / "lemur.png" if group == "lemur" else path.with_name(name + ".jpg")
+    truth = np.asarray(Image.open(path).convert("L"), np.float32) / 255
+    return Image.open(source).convert("RGB"), truth, None
+
+
+def run(args):
+    # --code scores an older checkout with the same pictures and measurements.
+    sys.path.insert(0, str(args.code or Path(__file__).parent))
+    from separate import load, separate
+
+    model = load(args.weights)
+    options = {"estimate": None} if args.no_depth else {}
+    index, count = map(int, args.shard.split("/"))
+    rows = []
+    for group, name, path in list(cases(args.data, args.textures, args.scenes))[index::count]:
+        image, truth, plate = load_case(group, name, path, args.textures)
+        layers = separate(model, image, 1, **options)
+        found = len(layers) > 1
+        alpha = np.asarray(layers[-1].getchannel("A"), np.float32) / 255 if found else np.zeros_like(truth)
         bg = np.asarray(layers[0].convert("RGB"), np.float32) / 255
-        item = {
-            "v1_168": score(*previous(v1, image, 168), truth, plate),
-            "v2_224": score(*previous(model, image, 224), truth, plate),
-            "guide_224": score(a, rgb + a[..., None] * (fill - rgb), truth, plate),
-            "tile": score(alpha, bg, truth, plate),
-        }
-        results[group].append(item)
-        if i != count:
-            results["all_synthetic"].append(item)
-    return {
-        group: {
-            "count": len(rows),
-            "means": {
-                name: {
-                    metric: float(np.mean([row[name][metric] for row in rows]))
-                    for metric in fields
-                    if all(metric in row[name] for row in rows)
-                }
-                for name, fields in rows[0].items()
-            },
-        }
-        for group, rows in results.items()
-    }
+        rows.append({"group": group, "name": name, **score(alpha, bg, truth, plate)})
+    args.out.write_text(json.dumps(rows))
+
+
+def merge(args):
+    report = {}
+    for item in args.set:
+        label, parts = item.split("=")
+        groups = defaultdict(dict)
+        for part in parts.split(","):
+            for row in json.loads(Path(part).read_text()):
+                groups[row["group"]][row["name"]] = row
+                if row["group"] in GROUPS:
+                    groups["all_synthetic"][row["name"]] = row
+        for group, rows in groups.items():
+            entry = report.setdefault(group, {"count": len(rows), "means": {}})
+            assert entry["count"] == len(rows), "every model must see the same pictures"
+            keys = [k for k in ("alpha_mae", "edge_mae", "detail_mae", "hidden_mae") if all(k in r for r in rows.values())]
+            entry["means"][label] = {k: float(np.mean([r[k] for r in rows.values()])) for k in keys}
+    args.out.write_text(json.dumps(report, indent=2) + "\n")
+    for group, entry in report.items():
+        print(group, entry["count"])
+        for label, means in entry["means"].items():
+            print(f"  {label:12}", *(f"{k[:-4]} {v:.4f}" for k, v in means.items()))
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("weights", type=Path)
-    parser.add_argument("v1", type=Path)
-    parser.add_argument("textures", type=Path)
-    parser.add_argument("--count", type=int, default=60)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(required=True)
+    p = commands.add_parser("run")
+    p.set_defaults(go=run)
+    for name in ("weights", "data", "textures", "out"):
+        p.add_argument(name, type=Path)
+    p.add_argument("--shard", default="0/1")
+    p.add_argument("--scenes", type=int, default=60)
+    p.add_argument("--no-depth", action="store_true")
+    p.add_argument("--code", type=Path, help="folder with another version of this repository")
+    p = commands.add_parser("merge")
+    p.set_defaults(go=merge)
+    p.add_argument("out", type=Path)
+    p.add_argument("--set", action="append", required=True, metavar="NAME=PART,PART")
     args = parser.parse_args()
-    v1 = LayerModel().eval()
-    v1.load_state_dict(load_file(args.v1))
-    print(json.dumps(evaluate(load(args.weights), v1, args.textures, args.count), indent=2))
+    args.go(args)

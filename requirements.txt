@@ -5,3 +5,5 @@ safetensors>=0.5.3
 opencv-python-headless>=4.10
 gguf>=0.17
 mlx>=0.30; sys_platform == "darwin" and platform_machine == "arm64"
+onnxruntime>=1.20
+huggingface_hub>=0.30

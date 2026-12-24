@@ -11,6 +11,7 @@ from zipfile import ZIP_STORED, ZipFile
 import numpy as np
 from PIL import Image, ImageDraw
 
+from depth import estimate
 from separate import export, load, separate
 from tiles import decompose, features, refine, windows
 
@@ -57,8 +58,9 @@ def check(folder, photo):
     x = np.random.default_rng(42).random((520, 800, 3), dtype=np.float32)
     guide = np.full(x.shape[:2], 0.5, np.float32)
     fill = np.full_like(x, 0.4)
-    full = model.patch(features(x, guide, fill))
-    tiled = refine(model, x, guide, fill)
+    ramp = np.broadcast_to(np.linspace(0, 1, 800, dtype=np.float32), guide.shape)
+    full = model.patch(features(x, guide, fill, ramp))
+    tiled = refine(model, x, guide, fill, ramp)
     seam = max(
         float(np.max(np.abs(a[32:-32, 32:-32] - b[32:-32, 32:-32]))) for a, b in zip(full, tiled)
     )
@@ -68,17 +70,21 @@ def check(folder, photo):
     draw.ellipse((392, 260, 575, 515), fill="#ffba61")
     draw.text((482, 150), "TileRefine", fill="white", font_size=16)
     report = {"parameters": parameters, "seam_max_error": seam}
-    for name, image in [("photo", photo), ("graphic", graphic)]:
+    for name, image, depth in [
+        ("photo", photo, estimate),
+        ("photo without depth", photo, None),
+        ("graphic", graphic, estimate),
+    ]:
         rgb = np.asarray(image, np.float32) / 255
-        reference = decompose(model, rgb, 224)
+        reference = decompose(model, rgb, 224, depth)
         assert reference[-1] == (name == "graphic")
         report[name] = {}
         for file in ("model.safetensors", "mlx.safetensors", "tile-refine.gguf"):
             candidate = load(folder / file)
-            actual = decompose(candidate, rgb, 224)
+            actual = decompose(candidate, rgb, 224, depth)
             errors = [float(np.mean(np.abs(a - b))) for a, b in zip(reference[:3], actual[:3])]
             assert max(errors) < 1e-4, errors
-            delta = check_ora(separate(candidate, image, 1), image)
+            delta = check_ora(separate(candidate, image, 1, estimate=depth), image)
             report[name][file] = {"alpha_fg_bg_mae": errors, "max_8bit_error": delta}
     return report
 

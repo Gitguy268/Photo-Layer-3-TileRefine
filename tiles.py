@@ -4,32 +4,50 @@ import cv2
 import numpy as np
 
 TILE = 512
+GUIDE = 256
 
 
-def guides(model, rgb, size):
+def guides(model, rgb, depth, size):
     h, w = rgb.shape[:2]
     scale = size / max(w, h)
     small = cv2.resize(
         rgb, (max(1, round(w * scale)), max(1, round(h * scale))), interpolation=cv2.INTER_AREA
     )
     alpha, bg = model.coarse(small)
-    fill = small + (bg - small) / np.maximum(alpha[..., None], 0.001)
-    return cv2.resize(alpha, (w, h)), cv2.resize(fill.clip(0, 1), (w, h))
+    fill = (small + (bg - small) / np.maximum(alpha[..., None], 0.001)).clip(0, 1)
+    # A whole-picture pass at a fixed square corrects missed and merged subjects with depth.
+    square = [
+        cv2.resize(a, (GUIDE, GUIDE), interpolation=mode)
+        for a, mode in (
+            (rgb, cv2.INTER_AREA),
+            (alpha, cv2.INTER_LINEAR),
+            (fill, cv2.INTER_LINEAR),
+            (depth, cv2.INTER_AREA),
+        )
+    ]
+    shift, tint = model.correct(features(*square))
+    alpha, fill = cv2.resize(alpha, (w, h)), cv2.resize(fill, (w, h))
+    odds = alpha.clip(0.001, 0.999)
+    logits = np.log(odds / (1 - odds)) + cv2.resize(shift, (w, h))
+    return 1 / (1 + np.exp(-logits)), (fill + cv2.resize(tint, (w, h))).clip(0, 1)
 
 
-def features(rgb, alpha, fill):
+def features(rgb, alpha, fill, depth):
     # Estimate local color endpoints from confident pixels on each side.
-    def endpoint(weight, fallback):
-        totals = cv2.boxFilter(np.dstack((rgb * weight[..., None], weight)), -1, (97, 97))
-        return (totals[..., :3] + 0.003 * fallback) / (totals[..., 3:] + 0.003)
+    def endpoint(weight, values, fallback):
+        totals = cv2.boxFilter(np.dstack((values * weight[..., None], weight)), -1, (97, 97))
+        return (totals[..., :-1] + 0.003 * fallback) / (totals[..., -1:] + 0.003)
 
-    bg = endpoint((1 - alpha) ** 6, fill)
-    fg = endpoint(alpha**6, rgb)
+    behind = endpoint((1 - alpha) ** 6, np.dstack((rgb, depth)), np.dstack((fill, depth)))
+    bg, far = behind[..., :3], behind[..., 3]
+    fg = endpoint(alpha**6, rgb, rgb)
     db = np.abs(rgb - bg).mean(2)
     df = np.abs(rgb - fg).mean(2)
     direction = fg - bg
     projection = ((rgb - bg) * direction).sum(2) / ((direction**2).sum(2) + 0.005)
-    return np.dstack((alpha - 0.5, rgb, fill, bg, fg, db, df, projection.clip(-1, 2)))
+    return np.dstack(
+        (alpha - 0.5, rgb, fill, bg, fg, db, df, projection.clip(-1, 2), depth, depth - far)
+    )
 
 
 def windows(h, w, halo):
@@ -47,7 +65,7 @@ def windows(h, w, halo):
             yield (y, x), (row, col), (iy, ix)
 
 
-def refine(model, rgb, a, fill):
+def refine(model, rgb, a, fill, depth):
     # Widen uncertain edges to include disconnected wisps and small lettering.
     uncertain = ((a > 0.06) & (a < 0.94)).astype(np.uint8)
     edge = cv2.morphologyEx(
@@ -63,7 +81,7 @@ def refine(model, rgb, a, fill):
         mix = band[core]
         if not mix.any():
             continue
-        x = features(rgb[box], a[box], fill[box])
+        x = features(rgb[box], a[box], fill[box], depth[box])
         h, w = x.shape[:2]
         if min(h, w) < TILE:
             x = np.pad(x, ((0, TILE - h), (0, TILE - w), (0, 0)), mode="reflect")
@@ -104,7 +122,8 @@ def complete(rgb, alpha, fill):
     return plate.clip(0, 1)
 
 
-def decompose(model, rgb, size):
+def decompose(model, rgb, size, estimate=None):
+    # estimate maps RGB to depth. Without it the depth channels are zero, as in part of training.
     h, w = rgb.shape[:2]
     border = np.concatenate((rgb[0], rgb[-1], rgb[:, 0], rgb[:, -1]))
     color = np.median(border, axis=0)
@@ -117,7 +136,8 @@ def decompose(model, rgb, size):
             a[core] = model.graphic(rgb[box], color)[inner]
         fill = np.broadcast_to(color, rgb.shape)
     else:
-        a, fill = refine(model, rgb, *guides(model, rgb, size))
+        depth = estimate(rgb) if estimate else np.zeros((h, w), np.float32)
+        a, fill = refine(model, rgb, *guides(model, rgb, depth, size), depth)
         fill = complete(rgb, a, fill)
         # Raise opacity where the estimated background cannot explain a source channel.
         lower = np.maximum(

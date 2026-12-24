@@ -1,16 +1,51 @@
-"""Coarse photo pass and boundary patch features in RGB float32."""
+"""Coarse photo pass, whole-picture correction and boundary patches in RGB float32."""
 
 import torch
 from torch import nn
 from torch.nn import functional as F
 
+from base_model import conv
 from model import LayerModel
+
+CHANNELS = 18
+
+
+class GuideNet(nn.Module):
+    """Correct the coarse matte and fill over the whole picture. Starts as no change."""
+
+    def __init__(self):
+        super().__init__()
+        self.stem = conv(CHANNELS, 16)
+        self.down1 = conv(16, 24, 2)
+        self.down2 = conv(24, 48, 2)
+        self.down3 = conv(48, 80, 2)
+        self.down4 = conv(80, 112, 2)
+        self.down5 = conv(112, 144, 2)
+        self.context = conv(144, 144)
+        self.up4 = conv(256, 112)
+        self.up3 = conv(192, 80)
+        self.up2 = conv(128, 48)
+        self.up1 = conv(72, 24)
+        self.up0 = conv(40, 16)
+        self.head = nn.Conv2d(16, 4, 1)
+        nn.init.zeros_(self.head.weight)
+        nn.init.zeros_(self.head.bias)
+
+    def forward(self, x):
+        skips = [self.stem(x)]
+        for down in (self.down1, self.down2, self.down3, self.down4, self.down5):
+            skips.append(down(skips[-1]))
+        y = self.context(skips.pop())
+        for up in (self.up4, self.up3, self.up2, self.up1, self.up0):
+            y = up(torch.cat([F.interpolate(y, scale_factor=2), skips.pop()], 1))
+        out = self.head(y)
+        return out[:, :1], 0.5 * out[:, 1:].tanh()
 
 
 class TileRefiner(nn.Module):
     def __init__(self):
         super().__init__()
-        self.stem = nn.Conv2d(16, 16, 3, padding=1)
+        self.stem = nn.Conv2d(CHANNELS, 16, 3, padding=1)
         self.down1 = nn.Conv2d(16, 24, 3, 2, 1)
         self.down2 = nn.Conv2d(24, 48, 3, 2, 1)
         self.down3 = nn.Conv2d(48, 80, 3, 2, 1)
@@ -41,12 +76,18 @@ class TileModel(LayerModel):
         super().__init__()
         self.requires_grad_(False)
         self.tile = TileRefiner()
+        self.guide = GuideNet()
 
     @torch.no_grad()
     def coarse(self, rgb):
         x = torch.from_numpy(rgb).permute(2, 0, 1)[None]
         z, _, bg = self(x)
         return z.sigmoid()[0, 0].numpy(), bg[0].permute(1, 2, 0).numpy()
+
+    @torch.no_grad()
+    def correct(self, x):
+        shift, tint = self.guide(torch.from_numpy(x).permute(2, 0, 1)[None])
+        return shift[0, 0].numpy(), tint[0].permute(1, 2, 0).numpy()
 
     @torch.no_grad()
     def patch(self, x):

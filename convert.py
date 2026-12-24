@@ -13,8 +13,8 @@ from photo_runtime import PhotoLayers, canonical
 
 def convert(source, out):
     state = load_file(source)
-    if "tile.head.weight" not in state:
-        raise ValueError("Expected a complete TileRefine checkpoint")
+    if "guide.head.weight" not in state:
+        raise ValueError("Expected a complete TileRefine 2.0 checkpoint")
     out.mkdir(parents=True, exist_ok=True)
     gg = out / "tile-refine.gguf"
     ml = out / "mlx.safetensors"
@@ -23,6 +23,7 @@ def convert(source, out):
     writer = gguf.GGUFWriter(gg, "photo-layer-3")
     writer.add_name("Photo-Layer-3-TileRefine")
     writer.add_uint32("photo-layer-3.tile_size", 512)
+    writer.add_uint32("photo-layer-3.guide_size", 256)
     for name, value in state.items():
         writer.add_tensor(name, value)
     writer.write_header_to_file()

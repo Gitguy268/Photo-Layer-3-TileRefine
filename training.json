@@ -1,110 +1,183 @@
 {
-  "device": "mps",
-  "torch": "2.15.0",
-  "base_sha256": "18c2586c1eb3e0b9d840ede3889998634efcfad6b74067d9f2ee0736caaa7c6c",
-  "steps": 1200,
-  "params": 8180334,
-  "batch_size": 2,
-  "trainable": 185317,
+  "device": "cuda",
+  "torch": "2.11.0+cu130",
+  "steps": 8000,
+  "lr": 0.002,
+  "depth": true,
+  "pictures_per_step": 8,
+  "params": 9119522,
+  "trainable": 1124505,
   "history": [
     {
-      "step": 1,
-      "size": 256,
-      "train": 1.0528161525726318,
-      "validation": 0.9559313754240671,
-      "seconds": 2.7
-    },
-    {
-      "step": 20,
-      "size": 256,
-      "train": 0.5274688601493835,
-      "validation": 0.8374356776475906,
-      "seconds": 5.7
-    },
-    {
-      "step": 100,
-      "size": 256,
-      "train": 0.595571756362915,
-      "validation": 0.7681208811700344,
-      "seconds": 17.5
-    },
-    {
       "step": 200,
-      "size": 256,
-      "train": 0.4035707116127014,
-      "validation": 0.8017094098031521,
-      "seconds": 32.0
-    },
-    {
-      "step": 300,
-      "size": 256,
-      "train": 0.8338427543640137,
-      "validation": 0.695512555539608,
-      "seconds": 46.4
+      "seconds": 209.4,
+      "composite_guide": 0.2971,
+      "composite_fine": 0.6918,
+      "photo_guide": 0.4182,
+      "photo_fine": 0.9973,
+      "scene_guide": 0.5274,
+      "scene_fine": 1.0848
     },
     {
       "step": 400,
-      "size": 256,
-      "train": 0.5975548028945923,
-      "validation": 0.7666752636432648,
-      "seconds": 61.2
-    },
-    {
-      "step": 500,
-      "size": 256,
-      "train": 0.22384613752365112,
-      "validation": 0.6246070017417272,
-      "seconds": 75.5
+      "seconds": 411.4,
+      "composite_guide": 0.2195,
+      "composite_fine": 0.4818,
+      "photo_guide": 0.3022,
+      "photo_fine": 0.6177,
+      "scene_guide": 0.4113,
+      "scene_fine": 0.9256
     },
     {
       "step": 600,
-      "size": 256,
-      "train": 0.4146633446216583,
-      "validation": 0.7063112457593282,
-      "seconds": 90.0
-    },
-    {
-      "step": 700,
-      "size": 512,
-      "train": 0.5012499690055847,
-      "validation": 0.5782025270164013,
-      "seconds": 114.1
+      "seconds": 625.5,
+      "composite_guide": 0.2202,
+      "composite_fine": 0.4609,
+      "photo_guide": 0.2631,
+      "photo_fine": 0.5462,
+      "scene_guide": 0.4054,
+      "scene_fine": 0.8823
     },
     {
       "step": 800,
-      "size": 512,
-      "train": 0.16474997997283936,
-      "validation": 0.5705307560662428,
-      "seconds": 137.8
-    },
-    {
-      "step": 900,
-      "size": 512,
-      "train": 0.48286616802215576,
-      "validation": 0.5781630439062914,
-      "seconds": 163.4
+      "seconds": 838.1,
+      "composite_guide": 0.2018,
+      "composite_fine": 0.4408,
+      "photo_guide": 0.2579,
+      "photo_fine": 0.523,
+      "scene_guide": 0.3974,
+      "scene_fine": 0.9023
     },
     {
       "step": 1000,
-      "size": 512,
-      "train": 0.3753795623779297,
-      "validation": 0.576648723334074,
-      "seconds": 188.5
-    },
-    {
-      "step": 1100,
-      "size": 512,
-      "train": 0.12680338323116302,
-      "validation": 0.5497526402274767,
-      "seconds": 212.5
+      "seconds": 1051.9,
+      "composite_guide": 0.1977,
+      "composite_fine": 0.4628,
+      "photo_guide": 0.2531,
+      "photo_fine": 0.5226,
+      "scene_guide": 0.358,
+      "scene_fine": 0.8258
     },
     {
       "step": 1200,
-      "size": 512,
-      "train": 0.2902584671974182,
-      "validation": 0.554210846622785,
-      "seconds": 237.9
+      "seconds": 1264.1,
+      "composite_guide": 0.1873,
+      "composite_fine": 0.3932,
+      "photo_guide": 0.2532,
+      "photo_fine": 0.5195,
+      "scene_guide": 0.3619,
+      "scene_fine": 0.7389
+    },
+    {
+      "step": 1400,
+      "seconds": 1472.9,
+      "composite_guide": 0.1943,
+      "composite_fine": 0.4172,
+      "photo_guide": 0.2506,
+      "photo_fine": 0.4535,
+      "scene_guide": 0.3918,
+      "scene_fine": 0.8555
+    },
+    {
+      "step": 1600,
+      "seconds": 1678.0,
+      "composite_guide": 0.1897,
+      "composite_fine": 0.3971,
+      "photo_guide": 0.2443,
+      "photo_fine": 0.4946,
+      "scene_guide": 0.3567,
+      "scene_fine": 0.7732
+    },
+    {
+      "step": 1800,
+      "seconds": 1880.9,
+      "composite_guide": 0.189,
+      "composite_fine": 0.3804,
+      "photo_guide": 0.2394,
+      "photo_fine": 0.4757,
+      "scene_guide": 0.3564,
+      "scene_fine": 0.7416
+    },
+    {
+      "step": 2000,
+      "seconds": 2097.8,
+      "composite_guide": 0.191,
+      "composite_fine": 0.3893,
+      "photo_guide": 0.238,
+      "photo_fine": 0.4761,
+      "scene_guide": 0.3389,
+      "scene_fine": 0.7139
+    },
+    {
+      "step": 2200,
+      "seconds": 2303.7,
+      "composite_guide": 0.1873,
+      "composite_fine": 0.4006,
+      "photo_guide": 0.2306,
+      "photo_fine": 0.458,
+      "scene_guide": 0.3186,
+      "scene_fine": 0.701
+    },
+    {
+      "step": 2400,
+      "seconds": 2517.8,
+      "composite_guide": 0.1771,
+      "composite_fine": 0.385,
+      "photo_guide": 0.2248,
+      "photo_fine": 0.4915,
+      "scene_guide": 0.309,
+      "scene_fine": 0.6264
+    },
+    {
+      "step": 2600,
+      "seconds": 2723.8,
+      "composite_guide": 0.1897,
+      "composite_fine": 0.3872,
+      "photo_guide": 0.2098,
+      "photo_fine": 0.4167,
+      "scene_guide": 0.3136,
+      "scene_fine": 0.6201
+    },
+    {
+      "step": 2800,
+      "seconds": 2935.7,
+      "composite_guide": 0.1969,
+      "composite_fine": 0.4192,
+      "photo_guide": 0.2003,
+      "photo_fine": 0.4299,
+      "scene_guide": 0.2982,
+      "scene_fine": 0.631
+    },
+    {
+      "step": 3000,
+      "seconds": 3149.6,
+      "composite_guide": 0.1703,
+      "composite_fine": 0.3644,
+      "photo_guide": 0.2125,
+      "photo_fine": 0.4856,
+      "scene_guide": 0.3083,
+      "scene_fine": 0.6152
+    },
+    {
+      "step": 3200,
+      "seconds": 3354.4,
+      "composite_guide": 0.1766,
+      "composite_fine": 0.3789,
+      "photo_guide": 0.2132,
+      "photo_fine": 0.4326,
+      "scene_guide": 0.3005,
+      "scene_fine": 0.6299
+    },
+    {
+      "step": 3400,
+      "seconds": 3574.0,
+      "composite_guide": 0.1811,
+      "composite_fine": 0.3704,
+      "photo_guide": 0.218,
+      "photo_fine": 0.4288,
+      "scene_guide": 0.2971,
+      "scene_fine": 0.6312
     }
   ],
-  "selected_step": 1100
+  "saved_step": 3430
 }
