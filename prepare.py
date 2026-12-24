@@ -11,6 +11,7 @@ import time
 import urllib.request
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from hashlib import sha256
+from multiprocessing import get_context
 from pathlib import Path
 
 import cv2
@@ -104,6 +105,8 @@ def convert(pool, folder, stream):
         total += 1
         if len(pending) >= 24:  # bound the memory held by undecoded pictures
             pending.pop(0).result()
+        if total % 200 == 0:
+            print(folder.name, total, "read", flush=True)
     for job in pending:
         job.result()
     print(folder.name, total, flush=True)
@@ -165,20 +168,28 @@ def main():
     parser.add_argument("--limit", type=int, default=0)
     args = parser.parse_args()
     out, limit = args.out, args.limit
+    start = time.monotonic()
     out.mkdir(parents=True, exist_ok=False)
     names, held = held_ids()
     (out / "split.json").write_text(json.dumps({"am2k": len(names), "held": held}, indent=1))
     print("AM-2K", len(names), "held out", len(held), flush=True)
-    backgrounds(out, limit)
-    with ProcessPoolExecutor() as pool:
-        convert(pool, out / "am2k", rows(AM2K, "train", limit or None, frozenset(held)))
-        convert(pool, out / "am2k-held", rows(AM2K, "train", limit or None, frozenset(held), True))
-        convert(pool, out / "humans", rows(HUMANS, "train", limit or 1000, shards=20))
-        convert(pool, out / "humans-held", rows(HUMANS, "validation", limit or 40, shards=1))
+    held = frozenset(held)
+    streams = {
+        "am2k": rows(AM2K, "train", limit or None, held),
+        "am2k-held": rows(AM2K, "train", limit or None, held, True),
+        "humans": rows(HUMANS, "train", limit or 1000, shards=20),
+        "humans-held": rows(HUMANS, "validation", limit or 40, shards=1),
+    }
+    # Forked workers hang on Linux once OpenCV has started its threads, so start clean ones.
+    with ProcessPoolExecutor(mp_context=get_context("spawn")) as pool, ThreadPoolExecutor() as threads:
+        jobs = [threads.submit(convert, pool, out / name, stream) for name, stream in streams.items()]
+        jobs.append(threads.submit(backgrounds, out, limit))
+        for job in jobs:
+            job.result()
     # Training reads these files. Fail here instead of hours later.
     for part in ("am2k", "am2k-held", "humans", "humans-held"):
         assert len(list((out / part).glob("*.a.png"))) == len(list((out / part).glob("*.fg.jpg"))) > 0
-    print("seconds", round(time.process_time()), flush=True)
+    print("seconds", round(time.monotonic() - start), flush=True)
 
 
 if __name__ == "__main__":

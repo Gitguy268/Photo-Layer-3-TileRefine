@@ -6,6 +6,7 @@ guide and the depth map always come from the picture the network sees.
 
 import argparse
 import json
+import math
 import random
 import time
 from pathlib import Path
@@ -275,6 +276,11 @@ def losses(model, teacher, batch, known, rng):
     return guide, fine
 
 
+def rate(progress):
+    """Learning rate factor: 5% warm-up, then a cosine down to zero at the end of the run."""
+    return min(1, progress / 0.05) * (0.5 + 0.5 * math.cos(math.pi * max(0, progress - 0.05) / 0.95))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("start", type=Path, help="version 1.0 model.safetensors")
@@ -284,7 +290,7 @@ def main():
     parser.add_argument("--steps", type=int, default=12000)
     parser.add_argument("--lr", type=float, default=0.002)
     parser.add_argument("--workers", type=int, default=4)
-    parser.add_argument("--minutes", type=float, default=1e9, help="stop early, keeping the average")
+    parser.add_argument("--minutes", type=float, default=1e9, help="time limit, the learning rate still reaches zero")
     parser.add_argument("--no-depth", action="store_true", help="the ablation without depth")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=False)
@@ -297,12 +303,11 @@ def main():
     frozen = {k: v.clone() for k, v in model.state_dict().items() if not k.startswith(("tile.", "guide."))}
     teacher = Teacher(model, device, not args.no_depth)
     groups = [
-        {"params": list(model.guide.parameters()), "max_lr": args.lr},
-        {"params": list(model.tile.parameters()), "max_lr": args.lr / 2},
+        {"params": list(model.guide.parameters()), "peak": args.lr},
+        {"params": list(model.tile.parameters()), "peak": args.lr / 2},
     ]
     weights = [p for g in groups for p in g["params"]]
     opt = torch.optim.AdamW(groups, lr=args.lr, weight_decay=0.01)
-    schedule = torch.optim.lr_scheduler.OneCycleLR(opt, [g["max_lr"] for g in groups], args.steps, pct_start=0.05)
     average = [p.detach().clone() for p in weights]
     loader = DataLoader(
         Pictures(args.data, args.textures, args.steps), batch_size=None, num_workers=args.workers,
@@ -330,12 +335,14 @@ def main():
 
     start, sums, rng = time.monotonic(), np.zeros(2 * 3), random.Random(5)
     for step, batches in enumerate(loader, 1):
+        progress = min(1, max(step / args.steps, (time.monotonic() - start) / 60 / args.minutes))
+        for group in opt.param_groups:
+            group["lr"] = group["peak"] * rate(progress)
         opt.zero_grad(set_to_none=True)
         parts = [losses(model, teacher, batch, known, rng) for batch, known in batches]
         sum(g + f for g, f in parts).backward()
         torch.nn.utils.clip_grad_norm_(weights, 1.0, error_if_nonfinite=True)
         opt.step()
-        schedule.step()
         decay = min(0.999, step / (step + 20))
         with torch.no_grad():
             torch._foreach_lerp_(average, [p.detach() for p in weights], 1 - decay)
