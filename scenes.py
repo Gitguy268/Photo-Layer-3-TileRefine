@@ -17,7 +17,7 @@ def source(folder, name):
         return np.asarray(im.convert("RGB"))
 
 
-def scene(folder, seed, held=False, side=512):
+def scene(folder, seed, held=False, side=512, group=None):
     rng = random.Random(seed)
     rand, integer = rng.uniform, rng.randint
 
@@ -43,7 +43,7 @@ def scene(folder, seed, held=False, side=512):
     draw = ImageDraw.Draw(mask)
     cx, cy = integer(390, 630), integer(390, 630)
     r = integer(135, 340)
-    group = seed % 3
+    group = seed % 3 if group is None else group
     box = (cx - r, cy - r, cx + r, cy + r)
     if group == 0:
         draw.ellipse(box, fill=255)

@@ -3,5 +3,6 @@ __pycache__/
 *.safetensors
 *.gguf
 textures/
+data/
 .ruff_cache/
 .venv/

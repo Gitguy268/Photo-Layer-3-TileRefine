@@ -11,16 +11,17 @@ from zipfile import ZIP_STORED, ZipFile
 import numpy as np
 from PIL import Image, ImageOps
 
+import depth
 from tiles import decompose
 
 
-def separate(model, original, max_foregrounds=2, size=224):
+def separate(model, original, max_foregrounds=2, size=224, estimate=depth.estimate):
     current = original.convert("RGB")
     foregrounds = []
     previous = None
     for _ in range(max_foregrounds):
         rgb = np.asarray(current, dtype=np.float32) / 255
-        alpha, fg, bg, flat = decompose(model, rgb, size)
+        alpha, fg, bg, flat = decompose(model, rgb, size, estimate)
         support = alpha > 0.5
         if flat:
             if (alpha > 0.08).sum() < 3 or alpha.max() <= 0.12:
@@ -118,6 +119,11 @@ def main():
         default=224,
         help="long edge for photo analysis and backdrop classification",
     )
+    parser.add_argument(
+        "--no-depth",
+        action="store_true",
+        help="skip Depth Anything V2 Small, a 99 MB download on first use",
+    )
     a = parser.parse_args()
     if a.size < 28:
         parser.error("--size must be at least 28")
@@ -125,7 +131,9 @@ def main():
     model = load(weights)
     with Image.open(a.image) as source:
         original = ImageOps.exif_transpose(source).convert("RGB")
-    layers = separate(model, original, a.max_foregrounds, a.size)
+    layers = separate(
+        model, original, a.max_foregrounds, a.size, None if a.no_depth else depth.estimate
+    )
     export(layers, a.output)
     print(f"Wrote {len(layers)} layers at {original.width} x {original.height} to {a.output}")
 

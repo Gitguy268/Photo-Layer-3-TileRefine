@@ -232,6 +232,20 @@ class PhotoLayers:
         delta = mx.max(mx.abs(change), axis=-1, keepdims=True)
         return np.array(self.estimate(x, color, change, delta)[0, ..., 0])
 
+    def correct(self, features):
+        def join(y, skip):
+            y = mx.repeat(mx.repeat(y, 2, axis=1), 2, axis=2)
+            return mx.concatenate([y, skip], axis=-1)
+
+        skips = [self.block(mx.array(features)[None], "guide.stem")]
+        for i in range(1, 6):
+            skips.append(self.block(skips[-1], f"guide.down{i}", 2))
+        y = self.block(skips.pop(), "guide.context")
+        for i in range(4, -1, -1):
+            y = self.block(join(y, skips.pop()), f"guide.up{i}")
+        out = self.conv(y, "guide.head")
+        return np.array(out[0, ..., 0]), np.array(0.5 * mx.tanh(out[0, ..., 1:]))
+
     def patch(self, features):
         def conv(x, name, stride=1):
             return nn.silu(self.conv(x, "tile." + name, stride))
