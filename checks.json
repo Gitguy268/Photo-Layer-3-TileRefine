@@ -1,5 +1,5 @@
 {
-  "parameters": 8180334,
+  "parameters": 9119522,
   "seam_max_error": 1.4901161193847656e-08,
   "photo": {
     "model.safetensors": {
@@ -12,17 +12,43 @@
     },
     "mlx.safetensors": {
       "alpha_fg_bg_mae": [
-        4.9711893268522545e-08,
-        1.694495921356065e-07,
-        3.625354949576831e-08
+        1.0570349040506244e-08,
+        2.098404934258724e-07,
+        9.62531814252543e-08
       ],
       "max_8bit_error": 1
     },
     "tile-refine.gguf": {
       "alpha_fg_bg_mae": [
-        4.9711893268522545e-08,
-        1.694495921356065e-07,
-        3.625354949576831e-08
+        1.0570349040506244e-08,
+        2.098404934258724e-07,
+        9.62531814252543e-08
+      ],
+      "max_8bit_error": 1
+    }
+  },
+  "photo without depth": {
+    "model.safetensors": {
+      "alpha_fg_bg_mae": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max_8bit_error": 1
+    },
+    "mlx.safetensors": {
+      "alpha_fg_bg_mae": [
+        4.4003915178336683e-08,
+        2.256140447798316e-07,
+        7.837461879489638e-08
+      ],
+      "max_8bit_error": 1
+    },
+    "tile-refine.gguf": {
+      "alpha_fg_bg_mae": [
+        4.4003915178336683e-08,
+        2.256140447798316e-07,
+        7.837461879489638e-08
       ],
       "max_8bit_error": 1
     }

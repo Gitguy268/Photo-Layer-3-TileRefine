@@ -1,6 +1,6 @@
 """Build the training folder: photos with mattes, clean foreground colors and CC0 backgrounds.
 
-python prepare.py data                  # everything, about 2 GB written and 15 GB streamed
+python prepare.py data                  # everything, about 1.5 GB written and 28 GB streamed
 python prepare.py data --limit 8        # a small sample for a smoke test
 """
 
